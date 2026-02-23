@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Estratégico Master: Bahamas vs Concorrência</title>
+    
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        body { background-color: #f8fafc; font-family: 'Inter', sans-serif; }
+        .card { background: white; border-radius: 0.5rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); padding: 1.5rem; }
+        .chart-container { position: relative; height: 280px; width: 100%; }
+        [v-cloak] { display: none; }
+        .badge { display: inline-block; padding: 0.25rem 0.5rem; border-radius: 9999px; font-size: 0.70rem; font-weight: 600; text-transform: uppercase; margin-right: 0.25rem; margin-bottom: 0.25rem; }
+        .badge-blue { background-color: #dbeafe; color: #1e40af; }
+        .badge-green { background-color: #d1fae5; color: #065f46; }
+        .badge-pink { background-color: #fce7f3; color: #9d174d; }
+        .badge-gray { background-color: #f3f4f6; color: #374151; }
+        .tab-btn { padding: 0.75rem 1.5rem; font-weight: bold; font-size: 0.875rem; transition: all 0.2s; border-bottom: 3px solid transparent; color: #6b7280; }
+        .tab-btn.active { color: #4f46e5; border-bottom: 3px solid #4f46e5; background-color: #eef2ff; }
+    </style>
+</head>
+<body>
+    <div id="app" v-cloak class="min-h-screen p-6 max-w-7xl mx-auto">
+        
+        <header class="mb-6 flex flex-col md:flex-row justify-between items-center bg-white p-6 rounded-lg shadow-sm border-l-4 border-indigo-800">
+            <div>
+                <h1 class="text-2xl font-black text-gray-800 tracking-tight">Painel de Inteligência Competitiva Master</h1>
+                <p class="text-gray-500 text-sm mt-1">Visão Global, Comparativo e Dados Proprietários (Juiz de Fora)</p>
+            </div>
+            <div class="mt-4 md:mt-0 text-right bg-indigo-50 p-3 rounded-lg border border-indigo-100">
+                <p class="text-sm font-bold text-indigo-700">Amostra Global: {{ globalFilteredData.length }} shoppers</p>
+                <p class="text-xs text-indigo-400">Base Total: {{ rawData.length }}</p>
+            </div>
+        </header>
+
+        <div class="card mb-6 border-t-4 border-indigo-500">
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Segmentação Master (Afeta Blocos 1, 2 e 3)</h3>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-indigo-900 mb-1">Estabelecimento Preferido</label>
+                    <select v-model="globalFilters.estabelecimento" class="w-full border-gray-300 rounded-md shadow-sm p-2 text-sm bg-indigo-50 focus:ring-indigo-500 font-semibold">
+                        <option value="">🛒 Comparar Todos</option>
+                        <option v-for="est in uniqueEstabelecimentos" :key="est" :value="est">{{ est }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Faixa Etária</label>
+                    <select v-model="globalFilters.idade" class="w-full border-gray-300 rounded-md shadow-sm p-2 text-sm border focus:ring-indigo-500">
+                        <option value="">Todas as Idades</option>
+                        <option v-for="age in uniqueAges" :key="age" :value="age">{{ age }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Origem da Pesquisa</label>
+                    <select v-model="globalFilters.origem" class="w-full border-gray-300 rounded-md shadow-sm p-2 text-sm border focus:ring-indigo-500">
+                        <option value="">Ambas (Visão Geral)</option>
+                        <option value="Pesquisa feita no Bahamas">Porta Bahamas</option>
+                        <option value="Pesquisa feita nos concorrentes">Porta Concorrência</option>
+                    </select>
+                </div>
+                 <div class="flex items-end">
+                    <button @click="resetGlobalFilters" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2 px-4 rounded text-sm border border-gray-300">
+                        ↺ Limpar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <h2 class="text-xl font-bold text-gray-800 mb-4 mt-8 flex items-center"><span class="bg-indigo-600 w-2 h-6 mr-2 inline-block"></span> 1. Visão Geral da Base</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+            <div class="card"><h3 class="font-bold text-gray-800 mb-1">Fatores Críticos de Decisão</h3><div class="chart-container"><canvas id="driversChart"></canvas></div></div>
+            <div class="card"><h3 class="font-bold text-gray-800 mb-1">Penetração em Redes Sociais</h3><div class="chart-container"><canvas id="socialChart"></canvas></div></div>
+        </div>
+
+        <h2 class="text-xl font-bold text-gray-800 mb-4 mt-8 flex items-center"><span class="bg-pink-600 w-2 h-6 mr-2 inline-block"></span> 2. Rinha de Concorrentes</h2>
+        <div class="card mb-10 border-t-4 border-pink-500 bg-gray-50">
+            <div class="flex flex-col md:flex-row gap-6 mb-6 items-center justify-center p-4 bg-white rounded shadow-sm">
+                <div class="w-full md:w-1/3"><select v-model="compA" class="w-full border-pink-300 rounded p-2 font-bold text-indigo-800"><option v-for="est in uniqueEstabelecimentos" :key="est" :value="est">{{ est }}</option></select></div>
+                <div class="text-2xl font-black text-gray-300 italic">VS</div>
+                <div class="w-full md:w-1/3"><select v-model="compB" class="w-full border-pink-300 rounded p-2 font-bold text-pink-700"><option v-for="est in uniqueEstabelecimentos" :key="est" :value="est">{{ est }}</option></select></div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white p-4 rounded shadow-sm"><h3 class="font-bold text-gray-800 text-sm mb-2 text-center">Fatores de Decisão</h3><div class="chart-container"><canvas id="compDriversChart"></canvas></div></div>
+                <div class="bg-white p-4 rounded shadow-sm"><h3 class="font-bold text-gray-800 text-sm mb-2 text-center">Redes Sociais</h3><div class="chart-container"><canvas id="compSocialChart"></canvas></div></div>
+            </div>
+        </div>
+
+        <h2 class="text-xl font-bold text-gray-800 mb-4 mt-8 flex items-center"><span class="bg-emerald-500 w-2 h-6 mr-2 inline-block"></span> 3. Raio-X (Micro-Segmentação)</h2>
+        <div class="card overflow-hidden border-t-4 border-emerald-500 mb-10 flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <div class="relative w-1/2"><input type="text" v-model="searchQuery" placeholder="Buscar por termo (ex: Assaí, Mulher, Preço...)" class="w-full border border-gray-300 rounded-md pl-3 pr-10 py-2 text-sm focus:ring-emerald-500"></div>
+                <div class="text-sm text-gray-500 font-medium">Exibindo {{ paginatedTableData.length }} de {{ tableFilteredData.length }}</div>
+            </div>
+            <div class="overflow-x-auto flex-1">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-50">
+                        <tr><th class="px-4 py-3 font-bold text-gray-600 text-left uppercase text-xs">Loja</th><th class="px-4 py-3 font-bold text-gray-600 text-left uppercase text-xs">Perfil</th><th class="px-4 py-3 font-bold text-gray-600 text-left uppercase text-xs">Motivador</th><th class="px-4 py-3 font-bold text-gray-600 text-left uppercase text-xs">Mídia</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <tr v-for="(row, index) in paginatedTableData" :key="index" class="hover:bg-gray-50">
+                            <td class="px-4 py-3"><span class="font-bold text-gray-800 block">{{ row.Estabelecimento }}</span></td>
+                            <td class="px-4 py-3 text-gray-600"><div class="font-medium">{{ row.Idade }}</div><div class="text-xs">{{ row.Genero }}</div></td>
+                            <td class="px-4 py-3"><span v-for="tag in row.Fator_Decisao.split(';')" class="badge badge-blue">{{ tag.trim() }}</span></td>
+                            <td class="px-4 py-3"><span v-for="tag in row.Redes_Sociais.split(';').slice(0,2)" class="badge badge-pink">{{ tag.trim() }}</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-4 flex justify-between items-center bg-gray-50 p-3 rounded border">
+                <button @click="prevPage" :disabled="currentPage === 1" class="px-4 py-1.5 bg-white border rounded text-sm disabled:opacity-50 font-medium text-gray-700">Anterior</button>
+                <span class="text-sm font-bold text-gray-600">Pág. {{ currentPage }} de {{ totalPages || 1 }}</span>
+                <button @click="nextPage" :disabled="currentPage >= totalPages" class="px-4 py-1.5 bg-white border rounded text-sm disabled:opacity-50 font-medium text-gray-700">Próxima</button>
+            </div>
+        </div>
+
+        <h2 class="text-xl font-bold text-gray-800 mb-4 mt-12 flex items-center">
+            <span class="bg-yellow-500 w-2 h-6 mr-2 inline-block"></span> 4. Visões Específicas (Dados Isolados)
+        </h2>
+        <div class="card p-0 overflow-hidden shadow-lg border border-gray-200">
+            <div class="flex border-b border-gray-200 bg-gray-50">
+                <button @click="activeTab = 'bahamas'" :class="['tab-btn flex-1', activeTab === 'bahamas' ? 'active' : '']">🛒 Cliente Bahamas (Base Interna)</button>
+                <button @click="activeTab = 'concorrentes'" :class="['tab-btn flex-1', activeTab === 'concorrentes' ? 'active' : '']">🎯 Cliente Concorrência (Base Externa)</button>
+            </div>
+            
+            <div class="p-6">
+                <div v-show="activeTab === 'bahamas'">
+                    <p class="text-sm text-gray-500 mb-6">Métricas analisadas exclusivamente na porta das lojas do Grupo Bahamas (Amostra: 741).</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-white p-4 border rounded-lg">
+                            <h4 class="font-bold text-gray-800 text-sm mb-1 text-center">Adesão ao BahaMais (Fidelidade)</h4>
+                            <div class="chart-container" style="height: 220px;"><canvas id="bahaMaisChart"></canvas></div>
+                        </div>
+                        <div class="bg-white p-4 border rounded-lg">
+                            <h4 class="font-bold text-gray-800 text-sm mb-1 text-center">Frequência de Visita</h4>
+                            <div class="chart-container" style="height: 220px;"><canvas id="freqBahamasChart"></canvas></div>
+                        </div>
+                        <div class="bg-white p-4 border rounded-lg">
+                            <h4 class="font-bold text-gray-800 text-sm mb-1 text-center">Formatos Frequentados</h4>
+                            <p class="text-xs text-center text-gray-400 mb-2">Mix, Empório, Express e Super</p>
+                            <div class="chart-container" style="height: 220px;"><canvas id="formatosBahamasChart"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-show="activeTab === 'concorrentes'">
+                    <p class="text-sm text-gray-500 mb-6">Métricas analisadas exclusivamente na porta de estabelecimentos concorrentes (Amostra: 461).</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-white p-4 border rounded-lg">
+                            <h4 class="font-bold text-gray-800 text-sm mb-1 text-center">A Matriz de Fuga: "O Melhor Há 1 Ano vs Hoje"</h4>
+                            <p class="text-xs text-center text-gray-400 mb-2">Perda de Share of Mind</p>
+                            <div class="chart-container"><canvas id="migracaoChart"></canvas></div>
+                        </div>
+                        <div class="bg-white p-4 border rounded-lg">
+                            <h4 class="font-bold text-gray-800 text-sm mb-1 text-center">Frequência Geral de Supermercado</h4>
+                            <p class="text-xs text-center text-gray-400 mb-2">Rotina de abastecimento da amostra concorrente</p>
+                            <div class="chart-container"><canvas id="freqConcChart"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const { createApp, ref, computed, watch, onMounted, nextTick } = Vue;
+
+        createApp({
+            setup() {
+                // Mock Data com Atributos Exclusivos Integrados
+                const rawData = [];
+                const ages = ["18 a 25 anos", "26 a 34 anos", "35 a 44 anos", "45 a 54 anos", "55 a 64 anos", "65+"];
+                
+                // Mocks Específicos Bahamas
+                const frequencias = ["Mais de uma vez por semana", "Uma vez por semana", "Quinzenalmente", "Uma vez por mês"];
+                const formatos = ["Supermercado Bahamas", "Bahamas Mix", "Empório Bahamas", "Bahamas Express"];
+                
+                for(let i=0; i<741; i++) {
+                    rawData.push({
+                        "Origem": "Pesquisa feita no Bahamas", "Estabelecimento": "Bahamas", "Idade": ages[Math.floor(Math.random() * ages.length)], "Genero": Math.random() > 0.6 ? "Feminino" : "Masculino",
+                        "Fator_Decisao": Math.random() > 0.3 ? "Localização/Comodidade" : "Qualidade da Loja", "Redes_Sociais": Math.random() > 0.4 ? "Instagram" : "WhatsApp",
+                        
+                        // Exclusivos Bahamas
+                        "BahaMais": Math.random() > 0.4 ? "Sim" : "Não",
+                        "Frequencia_Bahamas": frequencias[Math.floor(Math.random() * frequencias.length)],
+                        "Formatos": formatos[Math.floor(Math.random() * formatos.length)]
+                    });
+                }
+                for(let i=0; i<461; i++) {
+                    let est_fav = Math.random() > 0.4 ? "Supermercado BH" : (Math.random() > 0.5 ? "Assaí" : "Atacadão");
+                    
+                    // Lógica para simular a "Fuga" do Bahamas para o BH
+                    let melhor_antes = Math.random() > 0.3 ? "Bahamas" : "Supermercado BH";
+                    let melhor_hoje = est_fav; 
+
+                    rawData.push({
+                        "Origem": "Pesquisa feita nos concorrentes", "Estabelecimento": est_fav, "Idade": ages[Math.floor(Math.random() * ages.length)], "Genero": Math.random() > 0.6 ? "Feminino" : "Masculino",
+                        "Fator_Decisao": Math.random() > 0.4 ? "Preço dos produtos" : "Variedade", "Redes_Sociais": Math.random() > 0.5 ? "Instagram;TikTok" : "Facebook",
+                        
+                        // Exclusivos Concorrente
+                        "Melhor_Ano_Passado": melhor_antes,
+                        "Melhor_Hoje": melhor_hoje,
+                        "Frequencia_Conc": frequencias[Math.floor(Math.random() * frequencias.length)]
+                    });
+                }
+
+                const data = ref(rawData);
+                
+                // Estados da Aplicação
+                const globalFilters = ref({ estabelecimento: '', idade: '', origem: '' });
+                const compA = ref('Bahamas'); const compB = ref('Supermercado BH');
+                const searchQuery = ref(''); const currentPage = ref(1); const itemsPerPage = 5;
+                const activeTab = ref('bahamas'); // Controle da Tab do Bloco 4
+
+                // Referências de Gráficos
+                let charts = { drivers: null, social: null };
+                let compCharts = { drivers: null, social: null };
+                let specificCharts = { bahaMais: null, freqBahamas: null, formatos: null, migracao: null, freqConc: null };
+
+                // Computed Globais
+                const uniqueAges = computed(() => [...new Set(data.value.map(i => i.Idade))].sort());
+                const uniqueEstabelecimentos = computed(() => [...new Set(data.value.map(i => i.Estabelecimento))].sort());
+                const globalFilteredData = computed(() => data.value.filter(item => (!globalFilters.value.estabelecimento || item.Estabelecimento === globalFilters.value.estabelecimento) && (!globalFilters.value.idade || item.Idade === globalFilters.value.idade) && (!globalFilters.value.origem || item.Origem === globalFilters.value.origem)));
+
+                // Tabela
+                const tableFilteredData = computed(() => { if (!searchQuery.value) return globalFilteredData.value; const q = searchQuery.value.toLowerCase(); return globalFilteredData.value.filter(item => Object.values(item).some(val => String(val).toLowerCase().includes(q))); });
+                const paginatedTableData = computed(() => { const start = (currentPage.value - 1) * itemsPerPage; return tableFilteredData.value.slice(start, start + itemsPerPage); });
+                const totalPages = computed(() => Math.ceil(tableFilteredData.value.length / itemsPerPage));
+                const nextPage = () => { if(currentPage.value < totalPages.value) currentPage.value++; };
+                const prevPage = () => { if(currentPage.value > 1) currentPage.value--; };
+
+                const resetGlobalFilters = () => { globalFilters.value = { estabelecimento: '', idade: '', origem: '' }; searchQuery.value = ''; };
+
+                // Helpers
+                const extractFreq = (dataset, field) => { const counts = {}; dataset.forEach(d => { if(d[field]){ d[field].split(';').forEach(val => { let cleanVal = val.trim(); if(cleanVal) counts[cleanVal] = (counts[cleanVal] || 0) + 1; }); } }); return counts; };
+
+                // Atualização Bloco 1 e 2
+                const updateBaseCharts = () => {
+                    if(!charts.drivers) return;
+                    
+                    // B1
+                    const updateBar = (obj, field, color) => { const topData = Object.entries(extractFreq(globalFilteredData.value, field)).sort((a,b)=>b[1]-a[1]).slice(0,5); obj.data.labels = topData.map(i => i[0]); obj.data.datasets[0].data = topData.map(i => i[1]); obj.data.datasets[0].backgroundColor = color; obj.update(); };
+                    updateBar(charts.drivers, 'Fator_Decisao', '#4f46e5'); updateBar(charts.social, 'Redes_Sociais', '#0ea5e9');
+                    
+                    // B2
+                    const getCompData = (field) => { const freqA = extractFreq(globalFilteredData.value.filter(d => d.Estabelecimento === compA.value), field); const freqB = extractFreq(globalFilteredData.value.filter(d => d.Estabelecimento === compB.value), field); let labels = [...new Set([...Object.entries(freqA).sort((a,b)=>b[1]-a[1]).slice(0,5).map(i=>i[0]), ...Object.entries(freqB).sort((a,b)=>b[1]-a[1]).slice(0,5).map(i=>i[0])])]; return { labels, vA: labels.map(l => ((freqA[l] || 0)/(globalFilteredData.value.filter(d => d.Estabelecimento === compA.value).length||1)*100).toFixed(1)), vB: labels.map(l => ((freqB[l] || 0)/(globalFilteredData.value.filter(d => d.Estabelecimento === compB.value).length||1)*100).toFixed(1)) }; };
+                    const updateComp = (obj, field) => { const cd = getCompData(field); obj.data.labels = cd.labels; obj.data.datasets[0].label = compA.value; obj.data.datasets[0].data = cd.vA; obj.data.datasets[1].label = compB.value; obj.data.datasets[1].data = cd.vB; obj.update(); };
+                    updateComp(compCharts.drivers, 'Fator_Decisao'); updateComp(compCharts.social, 'Redes_Sociais');
+                };
+
+                // NOVO: Atualização Bloco 4 (Dados Exclusivos)
+                const updateSpecificCharts = () => {
+                    // Separa os DataSets Brutos (independente do filtro global de estabelecimento, pois não faz sentido filtrar Bahamas na aba Concorrente)
+                    const dataBahamas = rawData.filter(d => d.Origem === 'Pesquisa feita no Bahamas');
+                    const dataConc = rawData.filter(d => d.Origem === 'Pesquisa feita nos concorrentes');
+
+                    if(specificCharts.bahaMais) {
+                        // BahaMais Pie
+                        const freqBaha = extractFreq(dataBahamas, 'BahaMais');
+                        specificCharts.bahaMais.data.labels = Object.keys(freqBaha);
+                        specificCharts.bahaMais.data.datasets[0].data = Object.values(freqBaha);
+                        specificCharts.bahaMais.update();
+
+                        // Freq Bahamas Bar
+                        const fBahamas = extractFreq(dataBahamas, 'Frequencia_Bahamas');
+                        specificCharts.freqBahamas.data.labels = Object.keys(fBahamas);
+                        specificCharts.freqBahamas.data.datasets[0].data = Object.values(fBahamas);
+                        specificCharts.freqBahamas.update();
+
+                        // Formatos Bar
+                        const fFormato = extractFreq(dataBahamas, 'Formatos');
+                        specificCharts.formatos.data.labels = Object.keys(fFormato);
+                        specificCharts.formatos.data.datasets[0].data = Object.values(fFormato);
+                        specificCharts.formatos.update();
+
+                        // Concorrentes: Matriz Migração (Melhor Há 1 Ano vs Hoje)
+                        // Para simplificar no chart.js, mostramos duas barras agrupadas das marcas mais citadas
+                        const fAntes = extractFreq(dataConc, 'Melhor_Ano_Passado');
+                        const fHoje = extractFreq(dataConc, 'Melhor_Hoje');
+                        const topMarcas = [...new Set([...Object.keys(fAntes), ...Object.keys(fHoje)])].slice(0, 4);
+                        
+                        specificCharts.migracao.data.labels = topMarcas;
+                        specificCharts.migracao.data.datasets[0].data = topMarcas.map(m => fAntes[m] || 0); // 1 Ano Atrás
+                        specificCharts.migracao.data.datasets[1].data = topMarcas.map(m => fHoje[m] || 0);  // Hoje
+                        specificCharts.migracao.update();
+
+                        // Freq Concorrentes Pie
+                        const fConc = extractFreq(dataConc, 'Frequencia_Conc');
+                        specificCharts.freqConc.data.labels = Object.keys(fConc);
+                        specificCharts.freqConc.data.datasets[0].data = Object.values(fConc);
+                        specificCharts.freqConc.update();
+                    }
+                };
+
+                watch(globalFilteredData, () => { updateBaseCharts(); });
+                watch([compA, compB], () => { updateBaseCharts(); });
+                
+                // Quando muda a aba, force render do chart para corrigir animação
+                watch(activeTab, () => { nextTick(() => { updateSpecificCharts(); }); });
+
+                onMounted(() => {
+                    const ctx = (id) => document.getElementById(id).getContext('2d');
+                    
+                    // Chart Helpers
+                    const createBar = (id) => new Chart(ctx(id), { type: 'bar', data: { labels: [], datasets: [{ data: [] }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+                    const createComp = (id) => new Chart(ctx(id), { type: 'bar', data: { labels: [], datasets: [ { label: 'A', data: [], backgroundColor: '#4f46e5' }, { label: 'B', data: [], backgroundColor: '#db2777' } ]}, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } } });
+                    const createPie = (id, colors) => new Chart(ctx(id), { type: 'doughnut', data: { labels: [], datasets: [{ data: [], backgroundColor: colors }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } } });
+
+                    charts.drivers = createBar('driversChart'); charts.social = createBar('socialChart');
+                    compCharts.drivers = createComp('compDriversChart'); compCharts.social = createComp('compSocialChart');
+
+                    // Instâncias do Bloco Exclusivo
+                    specificCharts.bahaMais = createPie('bahaMaisChart', ['#10b981', '#ef4444']); // Verde/Vermelho
+                    specificCharts.freqBahamas = createBar('freqBahamasChart');
+                    specificCharts.freqBahamas.data.datasets[0].backgroundColor = '#3b82f6'; // Azul
+                    
+                    specificCharts.formatos = createBar('formatosBahamasChart');
+                    specificCharts.formatos.data.datasets[0].backgroundColor = '#8b5cf6'; // Roxo
+
+                    specificCharts.migracao = new Chart(ctx('migracaoChart'), {
+                        type: 'bar',
+                        data: { labels: [], datasets: [
+                            { label: 'Há 1 Ano Atrás', data: [], backgroundColor: '#9ca3af' }, // Cinza
+                            { label: 'Preferência Hoje', data: [], backgroundColor: '#ef4444' }  // Vermelho Alerta
+                        ]},
+                        options: { responsive: true, maintainAspectRatio: false }
+                    });
+
+                    specificCharts.freqConc = createPie('freqConcChart', ['#f59e0b', '#3b82f6', '#10b981', '#8b5cf6']);
+
+                    updateBaseCharts();
+                    updateSpecificCharts();
+                });
+
+                return { rawData, globalFilters, uniqueAges, uniqueEstabelecimentos, globalFilteredData, resetGlobalFilters, compA, compB, searchQuery, paginatedTableData, tableFilteredData, currentPage, totalPages, nextPage, prevPage, activeTab };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
